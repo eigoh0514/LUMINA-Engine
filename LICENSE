@@ -1,0 +1,24 @@
+LUMINA Engine
+Copyright (C) ALC Software Laboratory. All Rights Reserved.
+
+このリポジトリの文書と、Releases に添付したエンジンの配布物（LUMINA_Engine_*.zip）は、
+License.txt の「LUMINA Engine 利用条件」に従います。
+制作用のツールについては、zip の Tools\License_Tools.txt もご覧ください。
+Releases に添付した単体の DLL（mruopus・mruvorbis・mrutheora の zip）は、
+それぞれの zip の html\LICENSE.txt の使用許諾に従います。
+
+LUMINA Engine は無料で使え、作った作品は無料・有料を問わず配布・販売できますが、
+オープンソースのソフトウェアではありません。
+エンジン（この配布物の全部または一部）の再配布・販売・貸与・公開・改変・解析は、
+利用条件で禁止しています（利用条件で認めた「作品と一緒に配布するもの」を除きます）。
+
+GitHub の利用規約（D.5）により、公開のリポジトリは、GitHub の上でほかの方が
+見ること・フォークすることができます。GitHub の機能の範囲で行われるこのコピーは、
+利用条件の禁止に当たらないものとします。それ以外の場所への再配布は認めていません。
+
+エンジンが使っている第三者のソフトウェア・書体には、それぞれのライセンスが
+優先して適用されます（License.txt の 2〜5 章、zip の Tools\License_Tools.txt、
+単体の DLL の zip の html\LICENSE.txt）。
+見本の素材は、zip の Engine\ASSET_CREDITS.txt の各提供元の利用条件に従います。
+
+https://alcsoftlab.com/lumina/
