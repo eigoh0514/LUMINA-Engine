@@ -4,6 +4,73 @@
 「制作者」は作品を作る人、「プレイヤー」は作品を遊ぶ人のことです。
 行の頭の [ ] は、変更した部分です（[エンジン本体]・[システムスクリプト]・[サンプルゲーム]・[マニュアル]・[付属ツール] など）。
 
+## 1.5.0（2026-12-26）
+
+### ＜機能追加・改良等の項目＞
+
+- [エンジン本体]作品全体に字を残す関数 `GameState.setPersistText`・`getPersistText`・`hasPersistText`・`removePersistText` を足した（セーブ・ロード・「はじめから」で変わらない。名前ごとに 128KB・合計 1MB・1024 個まで。書いたその場でファイルへ保存し、1 秒に 4 回を越えた分はまとめて書く）。systemdata の新しい項目（平文の形は `[GameText]`）に入る。公開版のミニゲームでも使える。Windows・ブラウザ・Android で同じ。
+  - 1.1.0 以前のエンジン・付属ツールで systemdata を書き直すと、この項目は消える（1.2.0〜1.4.0 は残す）。
+- [エンジン本体]ブラウザ・Android の 3D のブルーム（明るい所の滲み）の見た目を Windows とそろえた。前は Windows と違う式（明るい所の取り出し・ぼかしの回数と歩幅・合成の強さ）で描いていたので、同じ設定でも滲みの広さ・明るさが違って見えた。滲みの絵の大きさ（元の 1/4）・ぼかしの回数（1〜6）・横 → 縦の順・歩幅・合成の強さを Windows と同じにした。ブラウザは今まで後処理が無く、ブルームが出ていなかった（今は出る）。シェーダーが作れない環境では前と同じく後処理を飛ばして描く。設定（`Scene3D.setBloom` ほか）・config.ini は変えていない。
+- [エンジン本体][システムスクリプト]3D のキャラの表情・部分の動き・IK を足した。Windows・ブラウザ・Android で同じ式・同じ答えになる。書かなければ今までと同じ。
+  - モーフ（glTF の morph targets。表情・口の形）: 読み込み（targets・mesh.weights・node.weights・extras.targetNames）と、動きの weights のチャンネル（LINEAR・STEP・CUBICSPLINE）。`Scene3D.modelMorphCount`・`modelMorphName`・`findModelMorph`・`setModelMorph(model, 名前か番号, 重み -1〜1 [, ms])`・`modelMorph`・`clearModelMorph`。重みが変わったコマだけ頂点を混ぜて描く側へ上げ直す。
+  - 重ね（部分ブレンド・加算）: 重ね 1〜4 で別の動きを上書き・加算する。`Scene3D.playModelAnimLayer(model, 重ね, 動き, 繰り返すか, 重み, 秒, "override"/"additive")`・`setModelAnimLayerMask(model, 重ね, "Spine,-Head")`（効く骨を名前で選ぶ）・`setModelAnimLayerWeight`・`setModelAnimLayerSpeed`・`setModelAnimLayerBase`・`modelAnimLayerTime`。
+  - IK: 2 本の骨（手・足を目標へ）`Scene3D.setModelIk`・`clearModelIk`、顔を向ける `setModelLookAt`・`clearModelLookAt`（左右・上下の上限と回る速さ）、足を地面に合わせる `setModelFootIk`（地面は当たりの static の層を真下へのレイで測り、当たらなければ地形。どちらも無ければその足は合わせない）、骨の位置 `findModelBone`・`modelBoneX/Y/Z`。目標は世界の座標。
+  - 守り: targets は 1 つの形に 128 本・差分の頂点は全体で 200 万まで（越えたモデルはモーフを読まない）。数でない値は読む時に 0・重みは -1〜1 に丸める。動きの時刻が壊れているサンプラーは捨てる（今までの動きにも効く）。IK の結果に数でない値が出たコマは動きの姿勢を使う。スクリプトの名前の並びは 1 つ 256 バイト・64 個まで。間違いは記録に `[Scene3D] … failed` を 1 行（同じモデル・同じ理由は 1 回だけ）。
+  - 見本のキャラ `GameData\data8\model\chara150.glb`（スクリプトで計算して作った物。外の素材は使っていない。素材の一覧 ASSET_CREDITS.txt にも書いた）と、見本の場面 `system/Scene3DCharaDemo`（起伏のある地形と台の上を歩き、上半身で手を振り、カメラを向き、まばたき・口を動かす）を足した。`Scripts.execStorage("system/Scene3DCharaDemo")` で呼べる。
+  - config.ini のキーは足していない（どれも場面ごとに制作者がスクリプトで決める物で、プレイヤーが環境に合わせて変える物ではないため）。
+- [エンジン本体][システムスクリプト][シナリオスクリプト]サウンドのバスを足した。サウンドを 9 本のバス（master・bgm・se・game・voice・ambient・sysse・sysvoice・movie）に分け、バスごとに音量・ミュート・一時的なフェードを決められる。`game`（2D のゲームの効果音・3D のサウンド）は `se` の子。Windows・ブラウザ・Android で同じ計算。何も決めない作品は前の版とまったく同じ大きさ。
+  - `Sound.bus.setVolume`・`getVolume`・`fade`・`setMute`・`isMuted`・`list`・`getLevel`・`Sound.setMuteWhenInactive`（ウィンドウが裏の間は消す。Windows だけ。既定 0）。
+  - ダッキングの決まりを 3 つまで足せる（`Sound.bus.setDuck(番号, 合図, 下げるバス, %, 下げる ms, 戻す ms)`・`clearDuck`）。合図は voice・ambient・game。今までのダッキング（ボイス → BGM）は 0 番でそのまま動く。
+  - 環境音（ループのサウンドを 4 本。効果音の 8 枠とは別）: `Sound.ambient.play`・`stop`・`stopAll`・`setVolume`・`setPan`・`isPlaying`、シナリオの `amb`・`amb_stop`。セーブに入り（鳴っている時だけ）、ロードで鳴らし直す。タイトルへ戻ると止まる。`amb`・`amb_stop` という名前のマクロは、命令の方が先に効くので呼ばれなくなる（マニュアル 3.9.1）。
+- [エンジン本体][システムスクリプト]3D のサウンドの 1 段目を足した。`Sound.play3d`・`set3dPos`・`set3dRange`・`stop3d`・`set3dDefaults`・`Sound.listener.useCamera`・`listener.set`・`Scene3D.attachSound`（物と一緒に動き、物を消すと止まる）。聞き手は既定で Scene3D のカメラ。距離で小さくなり（linear は 2D のゲームと同じ減り方・inverse）、左右に振り分ける。8 本まで・.ogg・.opus だけ・セーブには入らない。
+- [エンジン本体]config.ini に `[Audio]`（`MuteWhenInactive`・`Ducking`・`DuckingVolume`・`DuckingFadeIn`・`DuckingFadeOut`・`Sound3DNear`・`Sound3DFar`・`Sound3DRolloff`）を足した。書かなければ今までと同じ。
+- [システムスクリプト]標準の環境設定（ConfigMenu.txt）の「音量」のタブに「環境音」の目盛りを足した（ムービーの下。0〜10 段・既定 8 段目。保存する値は `config.vol.ambient`。起動の時に SoundInit.txt が入れ直す）。下地の絵（`config/sound/items_layer`・`items_layer_nosysvoice`・英語の `lang/en/config/sound/items_layer`）を作り直した。
+- [付属ツール]LuminaDebugTools の Audio State Viewer に「バス・環境音・3D の表示」を足した（9 本のバスの音量・ミュート・今の倍率、環境音 4 本・3D のサウンド 8 本の状態、聞き手の位置）。ビューアを開いている時だけ 0.2 秒ごとに新しくする。
+- [マニュアル]公式マニュアル 第 3 章に「3.9 前の版から上げる時の注意」を足した。前の版の作品を新しい版のエンジンで配り直す時にすることを、1.0.x → 1.1.0・1.1.0 → 1.2.0・1.2.0 → 1.3.0・1.3.0 → 1.4.0・1.4.0 → 1.5.0 の版ごとに「何が変わったか・作品ですること・関係する章」の表にまとめた（今までは CHANGELOG の各版の節とお知らせにしか無かった）。目次と制作者向け入門 05 章からもリンクした。
+- [マニュアル]公式マニュアル・制作者向け入門の言い方を、制作者の使う言葉にそろえた（「書き出し」→「出力」・「エクスポート」、「印」→「フラグ」・「マーカー」・「フォーカス」・「記号」、「入口」→「最初に読むスクリプト」・「始まり」、「写す」→「コピー」、「試す」→「テストする」、「ユーザー」→「Windows のアカウント」 など）。機能・命令名・動きは変わらない。画面の文字が「鍵のバックアップを保存...」に替わっていたのにマニュアルが前の文字のままだった所も直した。
+- [エンジン本体]使われていなかった古いプラグインの読み込みの部品を外し、プラグイン（DLL）を読む処理を 1 か所にまとめた。作品の動き・`System.setAllowedPlugins`・`System.addPluginDirectory`・`System.loadPlugin` の使い方は変わらない（名前はファイル名だけ・探すのは exe のフォルダの中だけ・許可一覧は最初の 1 回だけ、の決まりも今までどおり）。
+- [エンジン本体]`System.setAllowedPlugins` を呼ばない・空の一覧を渡した作品で読めるプラグインを、エンジンに付いている物（`mru`・`pru`・`sru`・`dru` で始まる名前と `lmmovie.dll`・`systemInfo.dll`・`LuminaDebugTools.dll`）だけにした（Windows）。前は exe のフォルダと DLL フォルダにある DLL をどれでも読めた。ほかの DLL を使う作品は、Initialize.txt の `System.setAllowedPlugins` に名前を書く。
+- [エンジン本体]読めない必須の拡張（Draco など）がある 3D のモデルは、理由を記録に出して読まないようにした。モデルのフォルダの外・URL を指す uri は理由を記録に出して読まない（Windows・ブラウザ・Android で同じ）。骨が 256 本を超えた時・テクスチャが大きすぎる時・モーフや動きを捨てた時は記録に注意を出す。
+- [付属ツール]GltfCheck（`Tools\GltfCheck\GltfCheck.exe`）を足した。3D のモデル（.glb・.gltf）をエンジンと同じ形で読み、読めるか・骨・モーフ・動き・足りないテクスチャ・大きさ・Windows／ブラウザ／Android の上限を点検して、文と JSON で出す。
+- [エンジン本体][システムスクリプト]3D の粒を足した。2D と同じ粒の設定ファイル（`data0\particle` の .json）を Scene3D の場面へ出す。動きは 2D と同じ計算で、物の後ろの粒は隠れる。合成は普通と加算。Windows・ブラウザ・Android で同じ。
+  - 関数: `Scene3D.addParticle(名前, x, y, z[, 種])`（番号を返す。0 は失敗）・`setParticleTransform`・`attachParticle`・`attachParticleToModel`（物・モデルに付けて一緒に動かす）・`setParticleBlend`・`setParticleVisible`・`fadeOutParticle`・`removeParticle`・`clearParticles`・`isParticleActive`・`particleCount`・`setParticleMaxParticles(n)`（粒の合計の上限。100〜50000。既定 8000）・`setParticleMaxEmitters(n)`（1〜256。既定 64）・`particleMaxParticles()`・`particleMaxEmitters()`。`Scene3D.end` で全部消える。
+  - 設定ファイルの 3D だけの項目（2D では読み飛ばす）: `"unit3d"`・`"depth3d"`・`"billboard3d"`（`camera` / `upright` / `velocity`）・`"sphere3d"`・`"ring3d"`・`"space3d"`。書き方は公式マニュアル第 9 章・第 10 章。
+  - config.ini に `[Scene3D]` の `Particle3DMaxParticles`・`Particle3DMaxEmitters` を足した（範囲の外は丸める。保存しない）。`IniSample\config.ini` も更新。
+- [付属ツール]NovelAuthor・ScriptValidator・SceneViewer の命令の一覧に、1.5.0 の環境音の命令 `amb`・`amb_stop` を足した（前は知らない命令として出していた）。`Tools\NovelAuthor\CommandReference.md` も作り直した。
+- [付属ツール]GamePatch で、ファイルをディスクへ保存し終える所で失敗した時の文を「ファイルをディスクに保存できません。」に直した（前は「ファイルを書き出せません。」）。
+- [エンジン本体]Android で、エンジンと Java の間の文字の受け渡しをそろえた。絵文字など 4 バイトの字を、どの所でも化けずに渡す形（UTF-16）にした（前は文字入力だけがこの形だった）。
+- [LuminaNovelAuthor]起動の引数 `--open-scenario <シナリオの .txt> --line <行>` で、そのファイルのその行を開けるようにした（動いている時は、動いている NovelAuthor で開く）。
+- [config.ini]`[Debug]` に `ScenarioEditor`・`ScenarioEditorArgs` を足した（LuminaDebugTools の ScenarioJumper の「外部エディタで編集」で使うエディタ。配布物では読まない）。書かなければ .txt の関連付けのエディタを調べ、秀丸エディタ・サクラエディタ・EmEditor・Notepad++・Visual Studio Code・Sublime Text・gVim なら行を渡す引数を自動で付ける（ほかのエディタはファイルだけを開き、行は渡せなかったと出す）。渡す行はシナリオの .txt の行（マクロを広げる前の行）。`IniSample\config.ini` に秀丸エディタなどの書き方の例を足した。
+- [システムスクリプト][サンプルゲーム]Config.txt のマウスカーソルの読み込み（`Window.setCursor`）を、素材フォルダの設定（`setupFolders()`）の後の `setupCursor()` へ移した。起動の頭の読み込みでは data1 のフォルダがまだ決まっておらず、記録に「カーソルファイルが見つかりません」と出て、少しの間矢印のままになることがあった。自分の作品の Config.txt も、`Window.setCursor` の行を `setupFolders();` の後で呼ぶ関数へ移すと同じになる。
+- [エンジン本体][システムスクリプト]上部メニュー（MenuBar）に、ボタンの下のフレーム（帯の絵）を出す `MenuBar.setFrame(絵, x, y)`・`MenuBar.setFrameMargin(px)` を足した。フレームはボタンと同じスライド・フェード・時間で出し入れし、フレームの上にカーソルがある間は隠さない（Windows・ブラウザ・Android で同じ）。config.ini の `[MenuBar]` の `FrameImage`・`FrameX`・`FrameY`・`FrameMargin` でも決められる。指定しなければ今までと同じ（ボタンだけ）。サンプルゲームの MenuBar.txt には、使い方を書いた行（コメント）だけを足した。
+- [エンジン本体]`Cursor.moveToAuto` は、Title の画面を使わない画面（Bg の層や背景のムービーで作ったタイトルなど）では、3 秒待って何もせずに捨てていた。Title の画面が 1.5 秒たっても出ず、暗転の幕も無い時は、そのまま指定の位置へ動かすようにした。それでも捨てる時は、記録に理由を 1 行出す。
+
+### ＜仕様変更等の項目＞
+
+- [配布物][付属ツール][マニュアル]メッシュ変形のモーション（`mrumotion.dll`）と、そのモデルを作る MotionEditor を公開版から外した。上位の機能として、個別にご案内するためです。部品アニメ（`mruanime.dll`）・LivLiv のキャラ（`mrulivliv.dll`）は今までどおり公開版に入っています。
+  - 外した物: `Engine\DLL\mrumotion.dll`（`SampleGame\DLL` の物も）・`Tools\MotionEditor`・顔のモーションの見本と漫符のモーションのモデル（`GameData\data4\motion`）・確かめ用のスクリプト（`system/MotionDemo`・`system/MotionDemo2`）・マニュアルのモーションの説明（公式マニュアル 8・9・10 章ほか）・`Initialize.txt` の許可一覧の `mrumotion.dll`・同梱の漫符の表（`manpu.txt`）の `motion_` で始まる行。
+  - エンジン（`lumina.exe`）は前と同じです。Windows 版では `mrumotion.dll` が無いので、モーションの命令（`motionload` など）と `Motion` の関数はモデルを読めずに失敗し（`Motion.loadModel` は 0 を返す）、何も表示しません。ゲームは止まりません。漫符の表で `kind=motion` にした行は、`fallback=`（無ければ `shape=`）の形で代わりに出ます。
+  - 1.4.0 までの公開版で作った作品: 1.4.0 までのエンジンのまま配った作品・配っている作品は、そのままで動きます（何もしなくてかまいません）。モーションを使った作品を 1.5.0 のエンジンに上げると、Windows 版ではモーションが表示されなくなります。上げる時は、モーションの所を部品アニメ・LivLiv のキャラ・立ち絵に替えてください（公式マニュアル 3.9.1）。モーションを続けて使いたい時は、個別にお問い合わせください。1.4.0 の `mrumotion.dll` を 1.5.0 のエンジンで使うことは、サポートしていません。
+
+### ＜不具合修正＞
+
+- [エンジン本体]アニメのプラグインの中で起きた失敗は、プラグインの中で受け止めて記録に 1 行出すようにした（前はエンジンごと落ちることがあった）。`Anime.loadModel` が読めなかった時は、lumina_diag.log にパスを 1 行出す。
+- [エンジン本体]アニメのモデルの JSON を、大きさを確かめずに全部読んでいたのを直した。64MB を超える物は読まずに失敗にする。
+- [エンジン本体]アニメの揺れが、最初のフレームと `Anime.resetPhysics` の後に一度大きく跳ねていたのを直した。`Anime.setWind` に数でない値を渡した時に、部品が消えたままになり得たのも直した。
+- [エンジン本体]タイトルへ戻る時・シナリオを始める時に、LivLiv のキャラを片付けていなかったのを直した（1.3.0 から）。本編で出したキャラがタイトル画面に残っていた。
+- [エンジン本体]ブラウザ・Android で、カメラ（`camera` の位置・寄り・回転）と画面の揺れが、アニメのモデルに掛かっていなかったのを直した（Windows と同じになった）。
+- [エンジン本体]`Title.clear` の後に、出していた LivLiv のキャラ・アニメが別の絵で描かれることがあったのを直した（Windows）。LivLiv はそのまま出続ける。アニメは `Title.clear` の後にインスタンスを作り直す（古いインスタンスは描かない）。
+- [マニュアル]`livliv_away` の説明を「うたた寝（目を閉じて頭を下げる）」に直した。第 9 章の Anime の表に `setLayer`・`getLayer` を足した。
+- [エンジン本体]イベント CG（`evcg_move`・`evcg_change`・`evcg_layer`・`evcg_hide`）の意味と見え方が、ブラウザ・Android と Windows で違っていたのを直し、3 環境で同じにした。
+  - `evcg_move x y 拡大率 ms`: ブラウザ・Android は x, y を画面の真ん中からの位置として扱い、一定の速さで動いていた。Windows と同じく「CG の画素で数えた、CG の真ん中からのずれ」・初めと終わりがゆっくりの動き・拡大率は 10〜1000% に丸める・差分はベースと同じ位置と倍率、にした。`0 0 100` で元の見え方。
+  - 寄った時の上下: Windows は拡大率が 100% より大きい時に CG の上の端を画面の上にそろえていたため、`evcg_move 0 -100 150` で上に隙間が出た。3 環境とも、元の置き場所の真ん中から上下左右へ均等に広がるようにした（4:3 の画面の拡大率 100% の時に上へそろえる形は今までどおり）。
+  - `evcg_change`: ブラウザ・Android も Windows と同じく差分を替える（前はベースを替えていた）。前の差分は、新しい差分が濃くなり切るまで下に残す（Windows で続けて替えると、一瞬ベースだけの絵に戻っていた）。
+  - `evcg_layer`: 層は 0〜3（0 は `evcg_change` と同じ差分）・負の濃さは 0。ms を付けた時は、いまの濃さから alpha まで変える。`evcg_hide` は、CG が無い時も ms だけ待つ。
+  - ブラウザ・Android で、CG を出すたびに絵のメモリーを手放していなかったのを直した。動いている途中でセーブすると、行き着く先の位置で残す。古いセーブもそのまま読める。
+  - 紹介デモのイベント CG の例を新しい意味の値（`evcg_move 0 -100 150 1000`・`evcg_move 0 0 100 800`）に直した。マニュアル第 10 章の説明（前の「640 360 100 で元の見え方」は誤り）と第 3 章の 3.9.1 を直した。config.ini のキーは足していない。
+- [エンジン本体]ブラウザ版で、3D の場面を続けて出すと（例: 3D の粒の後に `Scene3DCharaDemo`）、2 つ目の場面の間ずっと前の 3D の最後の絵のまま止まる事があったのを直した。前の場面より 3D の物が増えた時に、まとめ描きのバッファが足りなくなっていた。Windows・Android は起きない。
+- [エンジン本体][ブラウザ][Android]バージョン情報の画面にアイコンの絵が出なかったのを直した（アイコンの絵が配布物から外れていた）。
+
 ## 1.4.0（2026-12-20）
 
 ### ＜機能追加・改良等の項目＞
